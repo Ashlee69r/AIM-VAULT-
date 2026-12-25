@@ -1,0 +1,29 @@
+{
+  "name": "aim-vault-windows-desktop",
+  "version": "1.2.0",
+  "description": "AIM VAULT Native Windows Desktop Forensic Workstation with Watched-Folder Auto-Ingestion",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.aimvault.workstation",
+    "productName": "AIM VAULT Workstation",
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  }
+}

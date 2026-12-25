@@ -1,0 +1,487 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and RBAC role assignment for AIM VAULT.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["LABEL_ADMIN", "MASTERING_ENGINEER", "RIGHTS_ATTORNEY", "AUDITOR"],
+          "maxLength": 32
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "organization", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII contact record (email) readable only by the owning user or verified admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit Firestore admin authorization record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "Vault": {
+      "title": "Vault",
+      "description": "Multi-user music catalogue vault workspace root.",
+      "type": "object",
+      "properties": {
+        "vaultId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["vaultId", "name", "organization", "ownerId", "createdAt", "updatedAt"]
+    },
+    "VaultMember": {
+      "title": "VaultMember",
+      "description": "Per-vault RBAC membership entry controlling read/write access to subcollections.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vaultId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["LABEL_ADMIN", "MASTERING_ENGINEER", "RIGHTS_ATTORNEY", "AUDITOR"],
+          "maxLength": 32
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "vaultId", "displayName", "role", "addedBy", "createdAt", "updatedAt"]
+    },
+    "CloudSongRecord": {
+      "title": "CloudSongRecord",
+      "description": "Immutable-lineage music master and provenance summary synchronized to Firestore.",
+      "type": "object",
+      "properties": {
+        "songId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vaultId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isrc": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "creationYear": {
+          "type": "number"
+        },
+        "masterSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "certificateTier": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "humanContributionPercent": {
+          "type": "number"
+        },
+        "versionCount": {
+          "type": "number"
+        },
+        "stemCount": {
+          "type": "number"
+        },
+        "totalRoyaltiesGross": {
+          "type": "number"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["audio_master", "midi_multitrack", "daw_project_archive"],
+          "maxLength": 32
+        },
+        "midiTrackCount": {
+          "type": "number"
+        },
+        "dawEntryCount": {
+          "type": "number"
+        },
+        "dawType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "archiveManifestSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "songId",
+        "vaultId",
+        "ownerId",
+        "title",
+        "artist",
+        "label",
+        "genre",
+        "creationYear",
+        "masterSha256",
+        "certificateTier",
+        "humanContributionPercent",
+        "versionCount",
+        "stemCount",
+        "totalRoyaltiesGross",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudAuditEvent": {
+      "title": "CloudAuditEvent",
+      "description": "Append-only cryptographically chained audit trail record.",
+      "type": "object",
+      "properties": {
+        "auditId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vaultId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "actorRole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "entityType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "newState": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "eventHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "previousEventHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "auditId",
+        "vaultId",
+        "actorUid",
+        "actorName",
+        "actorRole",
+        "entityType",
+        "entityId",
+        "action",
+        "newState",
+        "eventHash",
+        "previousEventHash",
+        "createdAt"
+      ]
+    },
+    "CryptoAttestation": {
+      "title": "CryptoAttestation",
+      "description": "Immutable Ed25519 cryptographic attestation record for C2PA manifests and AIM certificates.",
+      "type": "object",
+      "properties": {
+        "attestationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vaultId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["C2PA_MANIFEST", "AIM_CERTIFICATE", "AUDIO_BATCH_JOB"],
+          "maxLength": 32
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["Ed25519"],
+          "maxLength": 16
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "payloadSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "signatureBase64": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 256
+        },
+        "c2paClaimUrn": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "attestationId",
+        "vaultId",
+        "ownerId",
+        "entityType",
+        "entityId",
+        "algorithm",
+        "keyFingerprint",
+        "payloadSha256",
+        "signatureBase64",
+        "c2paClaimUrn",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User RBAC profile (restricted to owner and verified admins)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Isolated PII contact document (email) restricted strictly to owner and admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Explicit admin grants managed by bootstrapped or existing admins."
+    },
+    "/vaults/{vaultId}": {
+      "schema": { "$ref": "#/entities/Vault" },
+      "description": "Root workspace vault owned by an authenticated user."
+    },
+    "/vaults/{vaultId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/VaultMember" },
+      "description": "Master-gated RBAC membership subcollection for a vault."
+    },
+    "/vaults/{vaultId}/songs/{songId}": {
+      "schema": { "$ref": "#/entities/CloudSongRecord" },
+      "description": "Non-destructive cloud-synced song provenance records scoped to vault."
+    },
+    "/vaults/{vaultId}/auditEvents/{auditId}": {
+      "schema": { "$ref": "#/entities/CloudAuditEvent" },
+      "description": "Immutable append-only cryptographic audit events scoped to vault."
+    },
+    "/vaults/{vaultId}/cryptoAttestations/{attestationId}": {
+      "schema": { "$ref": "#/entities/CryptoAttestation" },
+      "description": "Immutable Ed25519 C2PA and certificate attestations scoped to vault."
+    }
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AIM VAULT Music Evidence, Forensics & Valuation Infrastructure API",
+    "version": "1.4.0",
+    "description": "REST & AI Forensic Calibration API for immutable audio/MIDI/DAW/.dawproject ingestion, 4-stem & 6-bus forensic isolation, spectral diff phase remediation, C2PA v2.2 Hard+Soft Bindings, DDEX ERN 4.3 avs:ContainsAI delivery, Ed25519 signed master provenance dossiers, and AUD IP valuation."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local / Windows Portable Workstation"
+    },
+    {
+      "url": "https://api.aimvault.io/v1",
+      "description": "Production API Gateway"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Runtime health & security header readiness probe",
+        "responses": {
+          "200": {
+            "description": "Service healthy with active AI capability manifest"
+          }
+        }
+      }
+    },
+    "/api/keys/readiness": {
+      "get": {
+        "summary": "Read-only boolean readiness audit for all server environment keys (never returns secret values)",
+        "responses": {
+          "200": {
+            "description": "Boolean configured status for all server keys, Firebase config, Ed25519 source & FFmpeg"
+          }
+        }
+      }
+    },
+    "/api/audio/separate-forensics": {
+      "post": {
+        "summary": "AI-calibrated 4-stem STFT/HPSS DSP separation & forensic provenance audit",
+        "description": "Allowlists audio MIME types (WAV, MP3, FLAC, OGG, MP4, WebM), validates base64, enforces 4 MB decoded cap and 20 req/min rate limit.",
+        "responses": {
+          "200": {
+            "description": "Structured DSP calibration and 4-stem forensic assessment"
+          },
+          "400": {
+            "description": "Invalid audio MIME type or malformed base64 payload"
+          },
+          "413": {
+            "description": "Decoded audio snippet exceeds 4 MB limit"
+          },
+          "429": {
+            "description": "Rate limit exceeded (Retry-After returned)"
+          }
+        }
+      }
+    },
+    "/api/audio/spectral-diff-advise": {
+      "post": {
+        "summary": "Server-side AI Mastering & Derivative Phase Cancellation Remediation Advisor",
+        "description": "Accepts 1–8 stem spectral diff telemetry entries, clamps numeric ranges, and returns derivative classification, mono risk, and stem remediation checklist.",
+        "responses": {
+          "200": {
+            "description": "Structured mastering & phase remediation advisory"
+          },
+          "400": {
+            "description": "Invalid stems array or out-of-bounds payload"
+          },
+          "429": {
+            "description": "Rate limit exceeded (Retry-After returned)"
+          }
+        }
+      }
+    },
+    "/v1/files": {
+      "post": {
+        "summary": "Ingest audio master and compute canonical SHA-256 + ITU-R BS.1770 LUFS",
+        "responses": {
+          "201": {
+            "description": "File registered and storage node recorded"
+          }
+        }
+      }
+    },
+    "/v1/certificates/{certId}": {
+      "get": {
+        "summary": "Retrieve tamper-evident cryptographic certificate and signature hash",
+        "parameters": [
+          {
+            "name": "certId",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cryptographic certificate payload"
+          }
+        }
+      }
+    },
+    "/v1/release-check": {
+      "post": {
+        "summary": "Execute 6-point compliance check and generate escaped DDEX ERN 4.3 XML",
+        "responses": {
+          "200": {
+            "description": "Compliance audit and DDEX ERN XML"
+          }
+        }
+      }
+    },
+    "/v1/valuation/audit": {
+      "post": {
+        "summary": "Calculate catalogue valuation in AUD with empirical channel splits & forensic risk discounts",
+        "responses": {
+          "200": {
+            "description": "Signed AUD valuation audit payload"
+          }
+        }
+      }
+    },
+    "/v1/provenance/c2pa/{songId}": {
+      "get": {
+        "summary": "Retrieve C2PA v2.2 Hard+Soft Bindings, IPTC digitalSourceType, Open .dawproject topology & DDEX ERN 4.3 ContainsAI",
+        "parameters": [
+          {
+            "name": "songId",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "C2PA v2.2 and DDEX ERN 4.3 provenance bundle"
+          }
+        }
+      }
+    },
+    "/v1/reports/master-provenance": {
+      "post": {
+        "summary": "Generate cryptographically signed Master Catalogue Provenance & Forensic Audit PDF/HTML Dossier (SHA-256 + Ed25519)",
+        "responses": {
+          "200": {
+            "description": "Signed master provenance dossier manifest & HTML payload"
+          }
+        }
+      }
+    },
+    "/api/crypto/public-key": {
+      "get": {
+        "summary": "Retrieve AIM Root Authority Ed25519 SPKI Public Key PEM and SHA-256 fingerprint",
+        "responses": {
+          "200": {
+            "description": "Ed25519 SPKI public key metadata"
+          }
+        }
+      }
+    },
+    "/api/crypto/sign": {
+      "post": {
+        "summary": "Sign canonical C2PA v2.2 manifest, AIM Certificate, Master Provenance Report, or batch receipt using Node.js Ed25519",
+        "responses": {
+          "200": {
+            "description": "Ed25519 signature receipt & C2PA URN"
+          }
+        }
+      }
+    },
+    "/api/crypto/verify": {
+      "post": {
+        "summary": "Cryptographically verify an Ed25519 signed payload against server or supplied SPKI PEM",
+        "responses": {
+          "200": {
+            "description": "Boolean cryptographic verification result"
+          }
+        }
+      }
+    },
+    "/api/connectors/status": {
+      "get": {
+        "summary": "Report live server-side readiness for ACRCloud, Cyanite, AcoustID, MusicBrainz, C2PA, and S3/R2",
+        "responses": {
+          "200": {
+            "description": "External connector status summary"
+          }
+        }
+      }
+    },
+    "/api/connectors/{providerId}/probe": {
+      "post": {
+        "summary": "Execute SSRF-hardened live server probe (HMAC-SHA1 / GraphQL / AWS SigV4 / Ed25519)",
+        "responses": {
+          "200": {
+            "description": "Live probe result or required env vars"
+          }
+        }
+      }
+    },
+    "/api/jobs/audio": {
+      "get": {
+        "summary": "List background long-form audio batch jobs and host FFmpeg worker status",
+        "responses": {
+          "200": {
+            "description": "Audio job queue listing"
+          }
+        }
+      },
+      "post": {
+        "summary": "Enqueue multi-track (>150 MB) album master audit & Ed25519 sealing job",
+        "responses": {
+          "202": {
+            "description": "Job accepted and queued for background processing"
+          }
+        }
+      }
+    },
+    "/api/storage/presign-upload": {
+      "post": {
+        "summary": "Mint short-lived AWS SigV4 presigned PUT/GET URLs for direct browser-to-S3/R2 master uploads",
+        "responses": {
+          "200": {
+            "description": "Signed S3/R2 presigned PUT/GET URLs and traversal-safe objectKey"
+          },
+          "503": {
+            "description": "S3/R2 server secrets not configured (returns missingEnvVars)"
+          }
+        }
+      }
+    }
+  }
+}

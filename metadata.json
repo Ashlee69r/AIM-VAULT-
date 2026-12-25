@@ -1,0 +1,8 @@
+{
+  "name": "Remix AIM VAULT — Music Evidence \u0026 Provenance Infrastructure",
+  "description": "Production-grade local-first music evidence and provenance infrastructure with immutable file tracking, audio forensics, quality lab, rights, and tamper-evident audit trails.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

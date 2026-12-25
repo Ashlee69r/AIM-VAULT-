@@ -1,0 +1,450 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSha256(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-fA-F0-9]{64}$');
+    }
+
+    function isValidRole(role) {
+      return role is string && role.size() >= 1 && role.size() <= 32 &&
+        role in ['LABEL_ADMIN', 'MASTERING_ENGINEER', 'RIGHTS_ATTORNEY', 'AUDITOR'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'ashleeai69r@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // -------------------------------------------------------------------------
+    // Vault Master-Gate Relational Helpers
+    // -------------------------------------------------------------------------
+    function vaultExists(vaultId) {
+      return exists(/databases/$(database)/documents/vaults/$(vaultId));
+    }
+
+    function isVaultOwner(vaultId) {
+      return vaultExists(vaultId) &&
+        get(/databases/$(database)/documents/vaults/$(vaultId)).data.ownerId == request.auth.uid;
+    }
+
+    function isVaultMember(vaultId) {
+      return vaultExists(vaultId) && (
+        isAdmin() ||
+        isVaultOwner(vaultId) ||
+        exists(/databases/$(database)/documents/vaults/$(vaultId)/members/$(request.auth.uid))
+      );
+    }
+
+    function canWriteVault(vaultId) {
+      return vaultExists(vaultId) && (
+        isAdmin() ||
+        isVaultOwner(vaultId) ||
+        (
+          exists(/databases/$(database)/documents/vaults/$(vaultId)/members/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/vaults/$(vaultId)/members/$(request.auth.uid)).data.role in [
+            'LABEL_ADMIN',
+            'MASTERING_ENGINEER',
+            'RIGHTS_ATTORNEY'
+          ]
+        )
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap Helpers)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'organization', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'organization', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isValidRole(data.role) &&
+        data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateContact(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVault(data) {
+      return data.keys().hasAll(['vaultId', 'name', 'organization', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['vaultId', 'name', 'organization', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.vaultId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaultMember(data) {
+      return data.keys().hasAll(['uid', 'vaultId', 'displayName', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'vaultId', 'displayName', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidId(data.vaultId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isValidRole(data.role) &&
+        data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudSong(data) {
+      return data.keys().hasAll([
+          'songId', 'vaultId', 'ownerId', 'title', 'artist', 'label', 'genre',
+          'creationYear', 'masterSha256', 'certificateTier', 'humanContributionPercent',
+          'versionCount', 'stemCount', 'totalRoyaltiesGross', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'songId', 'vaultId', 'ownerId', 'title', 'artist', 'label', 'genre', 'isrc',
+          'creationYear', 'masterSha256', 'certificateTier', 'humanContributionPercent',
+          'versionCount', 'stemCount', 'totalRoyaltiesGross', 'mediaType',
+          'midiTrackCount', 'dawEntryCount', 'dawType', 'archiveManifestSha256',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.songId) &&
+        isValidId(data.vaultId) &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 160 &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 120 &&
+        (!('isrc' in data) || (data.isrc is string && data.isrc.size() <= 40)) &&
+        data.creationYear is number && data.creationYear >= 1900 && data.creationYear <= 2100 &&
+        isValidSha256(data.masterSha256) &&
+        data.certificateTier is string && data.certificateTier.size() >= 1 && data.certificateTier.size() <= 64 &&
+        data.humanContributionPercent is number && data.humanContributionPercent >= 0 && data.humanContributionPercent <= 100 &&
+        data.versionCount is number && data.versionCount >= 1 && data.versionCount <= 1000 &&
+        data.stemCount is number && data.stemCount >= 0 && data.stemCount <= 200 &&
+        data.totalRoyaltiesGross is number && data.totalRoyaltiesGross >= 0 &&
+        (!('mediaType' in data) || (
+          data.mediaType is string &&
+          data.mediaType.size() >= 1 &&
+          data.mediaType.size() <= 32 &&
+          data.mediaType in ['audio_master', 'midi_multitrack', 'daw_project_archive']
+        )) &&
+        (!('midiTrackCount' in data) || (data.midiTrackCount is number && data.midiTrackCount >= 0 && data.midiTrackCount <= 512)) &&
+        (!('dawEntryCount' in data) || (data.dawEntryCount is number && data.dawEntryCount >= 0 && data.dawEntryCount <= 5000)) &&
+        (!('dawType' in data) || (data.dawType is string && data.dawType.size() >= 1 && data.dawType.size() <= 64)) &&
+        (!('archiveManifestSha256' in data) || isValidSha256(data.archiveManifestSha256)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudAuditEvent(data) {
+      return data.keys().hasAll([
+          'auditId', 'vaultId', 'actorUid', 'actorName', 'actorRole', 'entityType',
+          'entityId', 'action', 'newState', 'eventHash', 'previousEventHash', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'auditId', 'vaultId', 'actorUid', 'actorName', 'actorRole', 'entityType',
+          'entityId', 'action', 'newState', 'eventHash', 'previousEventHash', 'createdAt'
+        ]) &&
+        isValidId(data.auditId) &&
+        isValidId(data.vaultId) &&
+        isValidId(data.actorUid) &&
+        data.actorUid == request.auth.uid &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.actorRole is string && data.actorRole.size() >= 1 && data.actorRole.size() <= 64 &&
+        data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 64 &&
+        data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.newState is string && data.newState.size() >= 1 && data.newState.size() <= 1200 &&
+        isValidSha256(data.eventHash) &&
+        isValidSha256(data.previousEventHash) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCryptoAttestation(data) {
+      return data.keys().hasAll([
+          'attestationId', 'vaultId', 'ownerId', 'entityType', 'entityId',
+          'algorithm', 'keyFingerprint', 'payloadSha256', 'signatureBase64', 'c2paClaimUrn', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'attestationId', 'vaultId', 'ownerId', 'entityType', 'entityId',
+          'algorithm', 'keyFingerprint', 'payloadSha256', 'signatureBase64', 'c2paClaimUrn', 'createdAt'
+        ]) &&
+        isValidId(data.attestationId) &&
+        isValidId(data.vaultId) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 32 &&
+        data.entityType in ['C2PA_MANIFEST', 'AIM_CERTIFICATE', 'AUDIO_BATCH_JOB'] &&
+        data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+        data.algorithm is string && data.algorithm.size() <= 16 && data.algorithm == 'Ed25519' &&
+        data.keyFingerprint is string && data.keyFingerprint.size() >= 16 && data.keyFingerprint.size() <= 128 &&
+        isValidSha256(data.payloadSha256) &&
+        data.signatureBase64 is string && data.signatureBase64.size() >= 64 && data.signatureBase64.size() <= 256 &&
+        data.c2paClaimUrn is string && data.c2paClaimUrn.size() >= 8 && data.c2paClaimUrn.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} & Isolated PII /users/{userId}/private/{docId}
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && (incoming().role == 'AUDITOR' || isAdmin())) ||
+          isAdmin()
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'role', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivateContact(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivateContact(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // /admins/{userId} — Admin Grant Registry
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidAdminGrant(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /vaults/{vaultId} — Master-Gated Organization Vaults
+    // -------------------------------------------------------------------------
+    match /vaults/{vaultId} {
+      allow get: if isSignedIn() && isValidId(vaultId) && (
+        isAdmin() ||
+        existing().ownerId == request.auth.uid ||
+        exists(/databases/$(database)/documents/vaults/$(vaultId)/members/$(request.auth.uid))
+      );
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(vaultId) &&
+        isValidVault(incoming()) &&
+        incoming().vaultId == vaultId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(vaultId) &&
+        isValidVault(incoming()) &&
+        incoming().vaultId == existing().vaultId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'organization', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Subcollection: RBAC Vault Members
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidId(vaultId) && isValidId(memberUid) && isVaultMember(vaultId);
+        allow list: if isSignedIn() && isValidId(vaultId) && (
+          isAdmin() ||
+          isVaultOwner(vaultId) ||
+          existing().uid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(vaultId) &&
+          isValidId(memberUid) &&
+          isValidVaultMember(incoming()) &&
+          incoming().uid == memberUid &&
+          incoming().vaultId == vaultId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          vaultExists(vaultId) &&
+          (isVaultOwner(vaultId) || isAdmin());
+
+        allow update: if isVerifiedUser() &&
+          isValidId(vaultId) &&
+          isValidId(memberUid) &&
+          isValidVaultMember(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().vaultId == existing().vaultId &&
+          incoming().addedBy == existing().addedBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isVaultOwner(vaultId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(vaultId) &&
+          isValidId(memberUid) &&
+          (isVaultOwner(vaultId) || isAdmin());
+      }
+
+      // Subcollection: Cloud-Synced Songs (Non-Destructive: delete is strictly forbidden)
+      match /songs/{songId} {
+        allow get: if isSignedIn() && isValidId(vaultId) && isValidId(songId) && isVaultMember(vaultId);
+        allow list: if isSignedIn() && existing().vaultId == vaultId && isVaultMember(vaultId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(vaultId) &&
+          isValidId(songId) &&
+          isValidCloudSong(incoming()) &&
+          incoming().songId == songId &&
+          incoming().vaultId == vaultId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          canWriteVault(vaultId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(vaultId) &&
+          isValidId(songId) &&
+          isValidCloudSong(incoming()) &&
+          incoming().songId == existing().songId &&
+          incoming().vaultId == existing().vaultId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          canWriteVault(vaultId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'artist', 'label', 'genre', 'isrc', 'creationYear',
+            'masterSha256', 'certificateTier', 'humanContributionPercent',
+            'versionCount', 'stemCount', 'totalRoyaltiesGross',
+            'mediaType', 'midiTrackCount', 'dawEntryCount', 'dawType',
+            'archiveManifestSha256', 'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      // Subcollection: Append-Only Audit Events (Immutable Forever)
+      match /auditEvents/{auditId} {
+        allow get: if isSignedIn() && isValidId(vaultId) && isValidId(auditId) && isVaultMember(vaultId);
+        allow list: if isSignedIn() && existing().vaultId == vaultId && isVaultMember(vaultId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(vaultId) &&
+          isValidId(auditId) &&
+          isValidCloudAuditEvent(incoming()) &&
+          incoming().auditId == auditId &&
+          incoming().vaultId == vaultId &&
+          incoming().createdAt == request.time &&
+          canWriteVault(vaultId);
+
+        allow update, delete: if false;
+      }
+
+      // Subcollection: Immutable Ed25519 Cryptographic Attestations
+      match /cryptoAttestations/{attestationId} {
+        allow get: if isSignedIn() && isValidId(vaultId) && isValidId(attestationId) && isVaultMember(vaultId);
+        allow list: if isSignedIn() && existing().vaultId == vaultId && isVaultMember(vaultId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(vaultId) &&
+          isValidId(attestationId) &&
+          isValidCryptoAttestation(incoming()) &&
+          incoming().attestationId == attestationId &&
+          incoming().vaultId == vaultId &&
+          incoming().createdAt == request.time &&
+          canWriteVault(vaultId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
